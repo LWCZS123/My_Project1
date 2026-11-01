@@ -462,8 +462,9 @@ public class BmobTagApiImpl {
                 }
             });
         }
-
+        //等待上传完成并返回结果
         try {
+            //超过15秒返回当前结果
             latch.await(15, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

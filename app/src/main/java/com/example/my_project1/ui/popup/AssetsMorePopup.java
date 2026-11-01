@@ -19,6 +19,7 @@ public class AssetsMorePopup extends PopupWindow {
         void onAssetGrouping();
         void onArchivedAccounts();
         void onHiddenAccounts();
+        void onItemsManage();
     }
 
     public AssetsMorePopup(Context context, OnOptionClickListener listener) {
@@ -54,6 +55,11 @@ public class AssetsMorePopup extends PopupWindow {
 
         binding.btnHiddenAccounts.setOnClickListener(v -> {
             if (listener != null) listener.onHiddenAccounts();
+            dismiss();
+        });
+
+        binding.btnItemsManage.setOnClickListener(v -> {
+            if (listener != null) listener.onItemsManage();
             dismiss();
         });
     }

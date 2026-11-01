@@ -2,6 +2,7 @@ package com.example.my_project1.data.database;
 
 import android.content.Context;
 
+import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
@@ -9,19 +10,21 @@ import androidx.room.TypeConverters;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-import androidx.annotation.NonNull;
-
 import com.example.my_project1.data.converter.Converters;
 import com.example.my_project1.data.converter.SubCategoryListConverter;
 import com.example.my_project1.data.converter.SyncStateConverter;
 import com.example.my_project1.data.dao.AccountDao;
 import com.example.my_project1.data.dao.BillDao;
+import com.example.my_project1.data.dao.BillTagCrossRefDao;
 import com.example.my_project1.data.dao.BudgetDao;
 import com.example.my_project1.data.dao.CategoryDao;
 import com.example.my_project1.data.dao.DownloadDao;
+import com.example.my_project1.data.dao.ItemDao;
 import com.example.my_project1.data.dao.SavingPlanDao;
 import com.example.my_project1.data.dao.SearchHistoryDao;
 import com.example.my_project1.data.dao.SubCategoryDao;
+import com.example.my_project1.data.dao.TagDao;
+import com.example.my_project1.data.dao.TagGroupDao;
 import com.example.my_project1.data.dao.UserProfileDao;
 import com.example.my_project1.data.dao.WishDao;
 import com.example.my_project1.data.model.Category;
@@ -31,12 +34,13 @@ import com.example.my_project1.data.model.account.AccountGroup;
 import com.example.my_project1.data.model.bill.Bill;
 import com.example.my_project1.data.model.bill.SearchHistory;
 import com.example.my_project1.data.model.budget.Budget;
+import com.example.my_project1.data.model.icon.DownloadRecord;
+import com.example.my_project1.data.model.item.ItemEntity;
 import com.example.my_project1.data.model.saving.SavingPlan;
 import com.example.my_project1.data.model.saving.SavingRecord;
 import com.example.my_project1.data.model.user.UserProfile;
 import com.example.my_project1.data.model.wish.Wish;
 import com.example.my_project1.data.model.wish.WishRecord;
-import com.example.my_project1.data.model.icon.DownloadRecord;
 
 @Database(
         entities = {Category.class, SubCategory.class,
@@ -46,16 +50,18 @@ import com.example.my_project1.data.model.icon.DownloadRecord;
                 SavingPlan.class, SavingRecord.class, DownloadRecord.class,
                 com.example.my_project1.data.model.tag.TagGroupEntity.class,
                 com.example.my_project1.data.model.tag.TagEntity.class,
-                com.example.my_project1.data.model.tag.BillTagCrossRef.class
+                com.example.my_project1.data.model.tag.BillTagCrossRef.class,
+                ItemEntity.class
         },
-        version = 46,
+        version = 48,
         exportSchema = true
 )
 
 @TypeConverters({
         SubCategoryListConverter.class,
         Converters.class,
-        SyncStateConverter.class
+        SyncStateConverter.class,
+        com.example.my_project1.data.converter.ItemStatusConverter.class
 })
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -148,6 +154,31 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    static final Migration MIGRATION_46_47 = new Migration(46, 47) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `items` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`object_id` TEXT, " +
+                    "`user_id` TEXT, " +
+                    "`name` TEXT, " +
+                    "`category` TEXT, " +
+                    "`brand` TEXT, " +
+                    "`price` REAL NOT NULL DEFAULT 0.0, " +
+                    "`purchase_date` INTEGER NOT NULL DEFAULT 0, " +
+                    "`current_value` REAL, " +
+                    "`status` TEXT, " +
+                    "`location` TEXT, " +
+                    "`channel` TEXT, " +
+                    "`warranty_expiry_date` INTEGER, " +
+                    "`remark` TEXT, " +
+                    "`image_url` TEXT, " +
+                    "`created_at` INTEGER NOT NULL DEFAULT 0, " +
+                    "`updated_at` INTEGER NOT NULL DEFAULT 0, " +
+                    "`sync_state` INTEGER NOT NULL DEFAULT 0)");
+        }
+    };
+
     public abstract CategoryDao categoryDao();
     public abstract SubCategoryDao subCategoryDao();
     public abstract AccountDao accountDao();
@@ -158,9 +189,10 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract WishDao wishDao();
     public abstract SavingPlanDao savingPlanDao();
     public abstract DownloadDao downloadDao();
-    public abstract com.example.my_project1.data.dao.TagGroupDao tagGroupDao();
-    public abstract com.example.my_project1.data.dao.TagDao tagDao();
-    public abstract com.example.my_project1.data.dao.BillTagCrossRefDao billTagCrossRefDao();
+    public abstract TagGroupDao tagGroupDao();
+    public abstract TagDao tagDao();
+    public abstract BillTagCrossRefDao billTagCrossRefDao();
+    public abstract ItemDao itemDao();
 
 
     public static AppDatabase getInstance(Context context) {
@@ -172,7 +204,7 @@ public abstract class AppDatabase extends RoomDatabase {
                             AppDatabase.class,
                             "accounting_app_db"
                     )
-                            .addMigrations(MIGRATION_27_28, MIGRATION_28_29, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_44_45)
+                            .addMigrations(MIGRATION_27_28, MIGRATION_28_29, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_44_45, MIGRATION_46_47)
                             .fallbackToDestructiveMigration() // 调试阶段允许重建数据库
                             .build();
                 }

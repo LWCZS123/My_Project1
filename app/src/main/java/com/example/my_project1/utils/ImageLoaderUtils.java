@@ -84,6 +84,28 @@ public class ImageLoaderUtils {
     }
 
     /**
+     * 🚀 新增：加载物品模块图片（首页/详情页卡片中显示）
+     * 优化：使用 fitCenter 保持物品图片的原始比例，防止图片被强制裁剪/切割
+     */
+    public static void loadItemImage(Context context, String url, ImageView imageView) {
+        if (context == null || imageView == null) return;
+
+        RequestOptions options = new RequestOptions()
+                .placeholder(R.drawable.ic_item_box)
+                .error(R.drawable.ic_item_box)
+                .diskCacheStrategy(DiskCacheStrategy.ALL)
+                .skipMemoryCache(false)
+                .priority(Priority.HIGH)
+                .dontAnimate()
+                .fitCenter(); // 🔑 使用 fitCenter 保证图片完整显示不被切割
+
+        Glide.with(context)
+                .load(getGlideSource(context, url))
+                .apply(options)
+                .into(imageView);
+    }
+
+    /**
      * 首页账单分类图标。
      *
      * 列表重绑时，Glide 的 placeholder 会立即覆盖磁盘缓存中的真实图标，造成

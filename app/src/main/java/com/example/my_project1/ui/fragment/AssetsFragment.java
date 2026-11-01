@@ -165,6 +165,15 @@ public class AssetsFragment extends Fragment {
                 Intent intent = new Intent(requireContext(), HiddenAccountsActivity.class);
                 startActivity(intent);
             }
+
+            @Override
+            public void onItemsManage() {
+                Intent intent = new Intent(requireContext(), com.example.my_project1.ui.activity.ItemMainActivity.class);
+                startActivity(intent);
+                if (getActivity() != null) {
+                    getActivity().overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+                }
+            }
         });
 
         // 获取按钮在屏幕上的位置

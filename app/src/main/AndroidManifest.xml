@@ -261,6 +261,18 @@
             android:theme="@style/Theme.TransparentStatusBar"
             />
         <activity
+            android:name=".ui.activity.ItemMainActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TransparentStatusBar" />
+        <activity
+            android:name=".ui.activity.AddItemActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TransparentStatusBar" />
+        <activity
+            android:name=".ui.activity.ItemDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TransparentStatusBar" />
+        <activity
             android:name=".SplashActivity"
             android:exported="true"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar">

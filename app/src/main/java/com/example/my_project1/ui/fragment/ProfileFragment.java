@@ -26,6 +26,7 @@ import com.example.my_project1.ui.activity.DailyReceiptActivity;
 import com.example.my_project1.ui.activity.EditProfileActivity;
 import com.example.my_project1.ui.activity.IconMarketActivity;
 import com.example.my_project1.ui.activity.IconSelectionActivity;
+import com.example.my_project1.ui.activity.ItemMainActivity;
 import com.example.my_project1.ui.activity.SavingPlanActivity;
 import com.example.my_project1.ui.activity.SavingsOverviewActivity;
 import com.example.my_project1.ui.activity.TestBillGeneratorActivity;
@@ -187,6 +188,7 @@ public class ProfileFragment extends Fragment {
         binding.llMyWish.setOnClickListener(v -> savingsOverviewActivity());
         binding.llFinancialTips.setOnClickListener(v-> savingPlanActivity());
         binding.llDataCenter.setOnClickListener(v->testBillGeneratorActivity());
+        binding.llMyItems.setOnClickListener(v-> itemMainActivity());
         
         // 定时记账
         binding.llScheduledRecord.setOnClickListener(v -> {
@@ -204,6 +206,13 @@ public class ProfileFragment extends Fragment {
         // 其他点击项 (根据需要添加)
         binding.llCloudBackup.setOnClickListener(v -> Toast.makeText(getContext(), "云端备份功能即将上线", Toast.LENGTH_SHORT).show());
         binding.llDailyReceipt.setOnClickListener(v -> DailyReceiptActivity.start(requireContext()));
+    }
+
+    private void itemMainActivity() {
+        startActivity(new Intent(getActivity(), ItemMainActivity.class));
+        if (getActivity() != null) {
+            getActivity().overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+        }
     }
 
     private void tagManagementActivity() {

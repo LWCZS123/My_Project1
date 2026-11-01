@@ -219,8 +219,8 @@
                     android:id="@+id/iv_tag_preview_icon"
                     android:layout_width="16dp"
                     android:layout_height="16dp"
+                    android:text="#"
                     android:layout_marginEnd="6dp"
-                    android:src="@drawable/ic_desire"
                     app:tint="#FF5252" />
 
                 <TextView
