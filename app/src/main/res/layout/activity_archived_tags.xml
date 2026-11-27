@@ -10,26 +10,29 @@
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="#FFFFFF"
+        android:background="#F5F5F5"
         android:paddingStart="16dp"
         android:paddingEnd="16dp">
 
         <ImageView
             android:id="@+id/iv_back"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="4dp"
+            android:background="@drawable/circle_bg_white"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="8dp"
             android:src="@drawable/ic_arrow_left"
-            app:tint="#333333" />
+            app:tint="#000000" />
 
         <TextView
+            android:id="@+id/tv_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
             android:text="已归档标签"
-            android:textColor="#333333"
+            android:textColor="#000000"
             android:textSize="18sp"
             android:textStyle="bold" />
     </RelativeLayout>

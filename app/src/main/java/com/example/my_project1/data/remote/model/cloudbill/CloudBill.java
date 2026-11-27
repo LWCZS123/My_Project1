@@ -82,6 +82,14 @@ public class CloudBill extends BmobObject {
         public String reimburseAccountId;
         public String reimburseAccountName;
         public String reimburseRemark;
+
+        // 退款相关
+        public Boolean isRefunded;
+        public Double refundAmount;
+        public Long refundTime;
+        public String refundAccountId;
+        public String refundAccountName;
+        public String refundRemark;
     }
 
     // ======================== 安全 Log 工具函数 (兼容 JVM 单元测试) ========================
@@ -304,6 +312,15 @@ public class CloudBill extends BmobObject {
             local.setReimburseAccountId(extra.reimburseAccountId);
             local.setReimburseAccountName(extra.reimburseAccountName);
             local.setReimburseRemark(extra.reimburseRemark);
+
+            local.setRefunded(extra.isRefunded != null && extra.isRefunded);
+            local.setRefundAmount(extra.refundAmount != null ? extra.refundAmount : 0.0);
+            if (extra.refundTime != null && extra.refundTime > 0) {
+                local.setRefundTime(new Date(extra.refundTime));
+            }
+            local.setRefundAccountId(extra.refundAccountId);
+            local.setRefundAccountName(extra.refundAccountName);
+            local.setRefundRemark(extra.refundRemark);
         } else {
             // 兼容无 extraJson 的历史记录
             local.setCategoryName(categoryName);
@@ -402,6 +419,15 @@ public class CloudBill extends BmobObject {
         extra.reimburseAccountId = local.getReimburseAccountId();
         extra.reimburseAccountName = local.getReimburseAccountName();
         extra.reimburseRemark = local.getReimburseRemark();
+
+        extra.isRefunded = local.isRefunded();
+        extra.refundAmount = local.getRefundAmount();
+        if (local.getRefundTime() != null) {
+            extra.refundTime = local.getRefundTime().getTime();
+        }
+        extra.refundAccountId = local.getRefundAccountId();
+        extra.refundAccountName = local.getRefundAccountName();
+        extra.refundRemark = local.getRefundRemark();
 
         cloud.setExtraJson(new Gson().toJson(extra));
 

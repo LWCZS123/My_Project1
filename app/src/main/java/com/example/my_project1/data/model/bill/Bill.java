@@ -113,6 +113,25 @@ public class Bill implements Serializable {
     @ColumnInfo(name = "reimburse_remark")
     private String reimburseRemark;   // 报销备注
 
+    // 退款相关字段
+    @ColumnInfo(name = "is_refunded", defaultValue = "0")
+    private boolean isRefunded;       // 是否已退款
+
+    @ColumnInfo(name = "refund_amount", defaultValue = "0.0")
+    private double refundAmount = 0.0;// 退款金额
+
+    @ColumnInfo(name = "refund_time")
+    private Date refundTime;          // 退款时间
+
+    @ColumnInfo(name = "refund_account_id")
+    private String refundAccountId;   // 退款入账账户ID
+
+    @ColumnInfo(name = "refund_account_name")
+    private String refundAccountName; // 退款入账账户名称
+
+    @ColumnInfo(name = "refund_remark")
+    private String refundRemark;      // 退款备注
+
 
     @ColumnInfo(name = "sync_state")
     private SyncState syncState = SyncState.SYNCED;
@@ -258,6 +277,24 @@ public class Bill implements Serializable {
 
     public String getReimburseRemark() { return reimburseRemark; }
     public void setReimburseRemark(String reimburseRemark) { this.reimburseRemark = reimburseRemark; }
+
+    public boolean isRefunded() { return isRefunded; }
+    public void setRefunded(boolean refunded) { isRefunded = refunded; }
+
+    public double getRefundAmount() { return refundAmount; }
+    public void setRefundAmount(double refundAmount) { this.refundAmount = refundAmount; }
+
+    public Date getRefundTime() { return refundTime; }
+    public void setRefundTime(Date refundTime) { this.refundTime = refundTime; }
+
+    public String getRefundAccountId() { return refundAccountId; }
+    public void setRefundAccountId(String refundAccountId) { this.refundAccountId = refundAccountId; }
+
+    public String getRefundAccountName() { return refundAccountName; }
+    public void setRefundAccountName(String refundAccountName) { this.refundAccountName = refundAccountName; }
+
+    public String getRefundRemark() { return refundRemark; }
+    public void setRefundRemark(String refundRemark) { this.refundRemark = refundRemark; }
 
 
     public long getSourceWishId() { return sourceWishId; }

@@ -1,11 +1,13 @@
 package com.example.my_project1.ui.adapter.account;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.ListAdapter;
@@ -38,6 +40,8 @@ import io.reactivex.annotations.NonNull;
 public class AccountGroupAdapter extends ListAdapter<AccountGroupUiModel, AccountGroupAdapter.GroupViewHolder> {
 
     private static final String TAG = "AccountGroupAdapter";
+    private static final Object PAYLOAD_EXPANSION = new Object();
+    private static final long EXPANSION_DURATION_MS = 250L;
 
     private OnGroupActionClickListener groupActionClickListener;
     
@@ -136,6 +140,12 @@ public class AccountGroupAdapter extends ListAdapter<AccountGroupUiModel, Accoun
         submitList(uiModels);
     }
 
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        recyclerView.setItemAnimator(null);
+    }
+
     @NonNull
     @Override
     public GroupViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -150,6 +160,15 @@ public class AccountGroupAdapter extends ListAdapter<AccountGroupUiModel, Accoun
     }
 
     @Override
+    public void onBindViewHolder(@NonNull GroupViewHolder holder, int position, @NonNull List<Object> payloads) {
+        if (payloads.contains(PAYLOAD_EXPANSION)) {
+            holder.bindExpansion(expandedGroupIds.contains(getItem(position).objectId));
+        } else {
+            holder.bind(getItem(position));
+        }
+    }
+
+    @Override
     public int getItemCount() {
         return getCurrentList().size();
     }
@@ -158,20 +177,17 @@ public class AccountGroupAdapter extends ListAdapter<AccountGroupUiModel, Accoun
     class GroupViewHolder extends RecyclerView.ViewHolder {
         private final ItemAccountGroupBinding binding;
         private final AccountSubAdapter subAdapter;
+        private ValueAnimator expansionAnimator;
 
         GroupViewHolder(ItemAccountGroupBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
             this.subAdapter = new AccountSubAdapter();
 
-            // 设置 RecyclerView 的布局和适配器
             binding.rvSubAccounts.setLayoutManager(
                     new LinearLayoutManager(binding.getRoot().getContext()));
             binding.rvSubAccounts.setAdapter(subAdapter);
-
-            // 禁用 RecyclerView 的回收机制，确保每次都刷新
-            binding.rvSubAccounts.setItemViewCacheSize(0);
-            binding.rvSubAccounts.setRecycledViewPool(new RecyclerView.RecycledViewPool());
+            binding.rvSubAccounts.setItemAnimator(null);
 
             subAdapter.setOnAccountClickListener(new AccountSubAdapter.OnAccountClickListener() {
                 @Override
@@ -221,32 +237,27 @@ public class AccountGroupAdapter extends ListAdapter<AccountGroupUiModel, Accoun
 
                 if (currentlyExpanded) {
                     expandedGroupIds.remove(groupId);
-                    collapseSection(binding.layoutAccountsContainer);
-                    binding.ivArrow.animate().rotation(0f).setDuration(200).start();
                     currentExpandedGroupId = null;
                 } else {
                     expandedGroupIds.add(groupId);
                     currentExpandedGroupId = groupId;
 
                     if (groupActionClickListener != null)
-                        groupActionClickListener.onGroupExpand(groupId); // 通知 Activity 加载
+                        groupActionClickListener.onGroupExpand(groupId);
 
-                    // 【关键修复】在展开之前先设置数据，这样可以正确计算高度
                     List<Account> cachedAccounts = groupAccountsMap.get(groupId);
                     if (cachedAccounts != null) {
                         subAdapter.setAccounts(cachedAccounts);
                     } else {
                         subAdapter.setAccounts(new ArrayList<>());
                     }
-
-                    expandSection(binding.layoutAccountsContainer);
-                    binding.ivArrow.animate().rotation(90f).setDuration(200).start();
                 }
-                rebuildUiModels();
+                notifyItemChanged(pos, PAYLOAD_EXPANSION);
             });
         }
 
         void bind(AccountGroupUiModel uiModel) {
+            stopExpansionAnimation();
             binding.tvGroupName.setText(uiModel.name);
             binding.tvCount.setText(uiModel.countText);
 
@@ -262,81 +273,121 @@ public class AccountGroupAdapter extends ListAdapter<AccountGroupUiModel, Accoun
 
             boolean isExpanded = uiModel.isExpanded;
             binding.layoutAccountsContainer.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
+            binding.layoutAccountsContainer.setAlpha(isExpanded ? 1.0f : 0.0f);
+            binding.layoutAccountsContainer.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
             binding.ivArrow.setRotation(isExpanded ? 90f : 0f);
 
-            // 【关键修复】如果是展开状态，更新子账户列表
             if (isExpanded) {
                 subAdapter.submitList(uiModel.accounts);
+            }
+        }
 
-                // 【关键修复】确保容器有正确的高度
-                binding.layoutAccountsContainer.post(() -> {
-                    if (binding.layoutAccountsContainer.getHeight() == 0 ||
-                            binding.layoutAccountsContainer.getLayoutParams().height != ViewGroup.LayoutParams.WRAP_CONTENT) {
-                        binding.layoutAccountsContainer.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                        binding.layoutAccountsContainer.requestLayout();
+        void bindExpansion(boolean expanded) {
+            animateSection(expanded);
+        }
+
+        private void animateSection(boolean expand) {
+            stopExpansionAnimation();
+
+            View container = binding.layoutAccountsContainer;
+            View arrow = binding.ivArrow;
+
+            arrow.animate()
+                    .rotation(expand ? 90f : 0f)
+                    .setDuration(EXPANSION_DURATION_MS)
+                    .setInterpolator(new FastOutSlowInInterpolator())
+                    .start();
+
+            if (expand) {
+                container.setVisibility(View.VISIBLE);
+
+                int parentWidth = binding.getRoot().getWidth();
+                if (parentWidth <= 0 && binding.getRoot().getParent() instanceof View) {
+                    parentWidth = ((View) binding.getRoot().getParent()).getWidth();
+                }
+
+                container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                if (parentWidth > 0) {
+                    container.measure(
+                            View.MeasureSpec.makeMeasureSpec(parentWidth, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                } else {
+                    container.measure(
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                }
+
+                int targetHeight = container.getMeasuredHeight();
+                if (targetHeight <= 0) {
+                    container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    container.setAlpha(1.0f);
+                    return;
+                }
+
+                int startHeight = container.getHeight() > 0 ? container.getHeight() : 0;
+                float startAlpha = container.getAlpha();
+
+                expansionAnimator = ValueAnimator.ofFloat(0f, 1f);
+                expansionAnimator.setDuration(EXPANSION_DURATION_MS);
+                expansionAnimator.setInterpolator(new FastOutSlowInInterpolator());
+                expansionAnimator.addUpdateListener(animation -> {
+                    float fraction = animation.getAnimatedFraction();
+                    container.getLayoutParams().height = (int) (startHeight + (targetHeight - startHeight) * fraction);
+                    container.requestLayout();
+                    container.setAlpha(startAlpha + (1.0f - startAlpha) * fraction);
+                });
+                expansionAnimator.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (expansionAnimator == animation) {
+                            expansionAnimator = null;
+                            container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                            container.setAlpha(1.0f);
+                        }
                     }
                 });
+                expansionAnimator.start();
+            } else {
+                int startHeight = container.getHeight();
+                float startAlpha = container.getAlpha();
+
+                if (startHeight <= 0 || container.getVisibility() != View.VISIBLE) {
+                    container.setVisibility(View.GONE);
+                    container.setAlpha(0.0f);
+                    container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    return;
+                }
+
+                expansionAnimator = ValueAnimator.ofFloat(0f, 1f);
+                expansionAnimator.setDuration(EXPANSION_DURATION_MS);
+                expansionAnimator.setInterpolator(new FastOutSlowInInterpolator());
+                expansionAnimator.addUpdateListener(animation -> {
+                    float fraction = animation.getAnimatedFraction();
+                    container.getLayoutParams().height = (int) (startHeight * (1.0f - fraction));
+                    container.requestLayout();
+                    container.setAlpha(startAlpha * (1.0f - fraction));
+                });
+                expansionAnimator.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (expansionAnimator == animation) {
+                            expansionAnimator = null;
+                            container.setVisibility(View.GONE);
+                            container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                            container.setAlpha(1.0f);
+                        }
+                    }
+                });
+                expansionAnimator.start();
             }
         }
 
-        private void expandSection(View section) {
-            // 【关键修复】先设置为 WRAP_CONTENT，让容器根据内容自适应高度
-            section.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            section.setVisibility(View.VISIBLE);
-
-            // 强制测量以获取实际高度
-            section.measure(
-                    View.MeasureSpec.makeMeasureSpec(section.getWidth(), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            );
-            int targetHeight = section.getMeasuredHeight();
-
-            Log.d(TAG, "📏 expandSection - 目标高度: " + targetHeight);
-
-            // 防止高度为0
-            if (targetHeight == 0) {
-                targetHeight = 200; // 默认高度
-                Log.d(TAG, "⚠️ 测量高度为0，使用默认高度: " + targetHeight);
+        private void stopExpansionAnimation() {
+            if (expansionAnimator != null) {
+                expansionAnimator.cancel();
+                expansionAnimator = null;
             }
-
-            // 从0开始动画到目标高度
-            section.getLayoutParams().height = 0;
-            ValueAnimator animator = ValueAnimator.ofInt(0, targetHeight);
-            animator.addUpdateListener(animation -> {
-                section.getLayoutParams().height = (int) animation.getAnimatedValue();
-                section.requestLayout();
-            });
-            animator.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(android.animation.Animator animation) {
-                    // 【关键修复】动画结束后设置为 WRAP_CONTENT，确保内容变化时高度能自适应
-                    section.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                    section.requestLayout();
-                    Log.d(TAG, "✅ 展开动画完成，高度设置为 WRAP_CONTENT");
-                }
-            });
-            animator.setDuration(250);
-            animator.start();
-        }
-
-        private void collapseSection(View section) {
-            int startHeight = section.getHeight();
-            Log.d(TAG, "📏 collapseSection - 起始高度: " + startHeight);
-
-            ValueAnimator animator = ValueAnimator.ofInt(startHeight, 0);
-            animator.addUpdateListener(animation -> {
-                section.getLayoutParams().height = (int) animation.getAnimatedValue();
-                section.requestLayout();
-            });
-            animator.setDuration(250);
-            animator.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(android.animation.Animator animation) {
-                    section.setVisibility(View.GONE);
-                    Log.d(TAG, "✅ 折叠动画完成");
-                }
-            });
-            animator.start();
+            binding.ivArrow.animate().cancel();
         }
     }
 }

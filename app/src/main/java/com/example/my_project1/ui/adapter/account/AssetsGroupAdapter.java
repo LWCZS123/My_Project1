@@ -30,7 +30,7 @@ import java.util.Set;
 public class AssetsGroupAdapter extends ListAdapter<AccountGroupUiModel, AssetsGroupAdapter.GroupViewHolder> {
 
     private static final Object PAYLOAD_EXPANSION = new Object();
-    private static final long EXPANSION_DURATION_MS = 220L;
+    private static final long EXPANSION_DURATION_MS = 250L;
 
     private OnGroupActionClickListener groupActionClickListener;
 
@@ -192,8 +192,6 @@ public class AssetsGroupAdapter extends ListAdapter<AccountGroupUiModel, AssetsG
     @Override
     public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
         super.onAttachedToRecyclerView(recyclerView);
-        // Expansion uses its own height animator. The default animator would
-        // animate the same layout change a second time and cause frame drops.
         recyclerView.setItemAnimator(null);
     }
 
@@ -263,23 +261,24 @@ public class AssetsGroupAdapter extends ListAdapter<AccountGroupUiModel, AssetsG
                 else expandedGroupIds.add(groupId);
 
                 if (groupActionClickListener != null) groupActionClickListener.onGroupExpand(groupId);
-                // Keep the current item and its nested list intact. Only the
-                // expansion payload is rebound, which avoids rebuilding every
-                // group while the user is scrolling or tapping quickly.
                 notifyItemChanged(pos, PAYLOAD_EXPANSION);
             });
         }
 
         void bind(AccountGroupUiModel uiModel) {
             boundGroupId = uiModel.objectId;
+            stopExpansionAnimation();
+
             binding.tvGroupName.setText(uiModel.name);
             binding.tvCount.setText(uiModel.countText);
 
             boolean expanded = expandedGroupIds.contains(uiModel.objectId);
-            stopExpansionAnimation();
-            binding.layoutAccountsContainer.setVisibility(expanded ? View.VISIBLE : View.GONE);
+            
+            // 无动画静态重绑定 (用于滑动列表或完整刷新)
+            binding.cardAccounts.setVisibility(expanded ? View.VISIBLE : View.GONE);
+            binding.cardAccounts.setAlpha(expanded ? 1.0f : 0.0f);
             binding.layoutAccountsContainer.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            binding.ivArrow.setRotation(expanded ? 90f : 0f);
+            binding.ivArrow.setRotation(expanded ? 180f : 0f);
 
             if (uiModel.isAmountHidden) {
                 binding.tvGroupBalance.setText("****");
@@ -299,37 +298,47 @@ public class AssetsGroupAdapter extends ListAdapter<AccountGroupUiModel, AssetsG
         void bindExpansion(boolean expanded) {
             expansionRetryCount = 0;
             animateSection(expanded);
-            binding.ivArrow.animate().cancel();
-            binding.ivArrow.animate()
-                    .rotation(expanded ? 90f : 0f)
-                    .setDuration(EXPANSION_DURATION_MS)
-                    .setInterpolator(new FastOutSlowInInterpolator())
-                    .start();
         }
 
         private void animateSection(boolean expand) {
-            View section = binding.layoutAccountsContainer;
             stopExpansionAnimation();
 
+            View cardView = binding.cardAccounts;
+            View container = binding.layoutAccountsContainer;
+            View arrow = binding.ivArrow;
+
+            float targetRotation = expand ? 180f : 0f;
+            arrow.animate()
+                    .rotation(targetRotation)
+                    .setDuration(EXPANSION_DURATION_MS)
+                    .setInterpolator(new FastOutSlowInInterpolator())
+                    .start();
+
             if (expand) {
-                section.setVisibility(View.VISIBLE);
-                int width = section.getWidth();
-                if (width <= 0 && section.getParent() instanceof View) {
-                    width = ((View) section.getParent()).getWidth();
+                cardView.setVisibility(View.VISIBLE);
+                
+                // 计算展开后的高度
+                int parentWidth = container.getWidth();
+                if (parentWidth <= 0 && container.getParent() instanceof View) {
+                    parentWidth = ((View) container.getParent()).getWidth();
                 }
-                if (width <= 0) {
-                    section.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                    section.requestLayout();
-                    return;
+                if (parentWidth <= 0) {
+                    parentWidth = binding.getRoot().getWidth();
                 }
-                section.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-                int targetHeight = section.getMeasuredHeight();
+
+                container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                if (parentWidth > 0) {
+                    container.measure(
+                            View.MeasureSpec.makeMeasureSpec(parentWidth, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                } else {
+                    container.measure(
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                }
+
+                int targetHeight = container.getMeasuredHeight();
                 if (targetHeight <= 0) {
-                    // ListAdapter can finish its child diff on the next frame.
-                    // Retry after layout so a just-loaded group still gets
-                    // the same animation as a cached group.
                     if (expansionRetryCount++ == 0) {
                         pendingExpansionRetry = () -> {
                             pendingExpansionRetry = null;
@@ -337,59 +346,72 @@ public class AssetsGroupAdapter extends ListAdapter<AccountGroupUiModel, AssetsG
                                 animateSection(true);
                             }
                         };
-                        section.post(pendingExpansionRetry);
+                        container.post(pendingExpansionRetry);
                     } else {
-                        section.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                        section.requestLayout();
+                        container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                        cardView.setAlpha(1.0f);
                     }
                     return;
                 }
 
-                int startHeight = section.getHeight();
-                if (startHeight >= targetHeight) {
-                    section.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                    section.requestLayout();
-                    return;
-                }
-                animateHeight(section, startHeight, targetHeight, true);
+                int startHeight = container.getHeight() > 0 ? container.getHeight() : 0;
+                float startAlpha = cardView.getAlpha();
+
+                expansionAnimator = ValueAnimator.ofFloat(0f, 1f);
+                expansionAnimator.setDuration(EXPANSION_DURATION_MS);
+                expansionAnimator.setInterpolator(new FastOutSlowInInterpolator());
+                expansionAnimator.addUpdateListener(animation -> {
+                    float fraction = animation.getAnimatedFraction();
+                    int currentHeight = (int) (startHeight + (targetHeight - startHeight) * fraction);
+                    container.getLayoutParams().height = currentHeight;
+                    container.requestLayout();
+                    cardView.setAlpha(startAlpha + (1.0f - startAlpha) * fraction);
+                });
+                expansionAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(android.animation.Animator animation) {
+                        if (expansionAnimator == animation) {
+                            expansionAnimator = null;
+                            container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                            cardView.setAlpha(1.0f);
+                        }
+                    }
+                });
+                expansionAnimator.start();
             } else {
-                int startHeight = section.getHeight();
-                if (startHeight <= 0 || section.getVisibility() != View.VISIBLE) {
-                    section.setVisibility(View.GONE);
-                    section.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                int startHeight = container.getHeight();
+                float startAlpha = cardView.getAlpha();
+
+                if (startHeight <= 0 || cardView.getVisibility() != View.VISIBLE) {
+                    cardView.setVisibility(View.GONE);
+                    cardView.setAlpha(0.0f);
+                    container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
                     return;
                 }
-                animateHeight(section, startHeight, 0, false);
-            }
-        }
 
-        private void animateHeight(View section, int startHeight, int targetHeight, boolean expanding) {
-            expansionAnimator = ValueAnimator.ofInt(startHeight, targetHeight);
-            final ValueAnimator animator = expansionAnimator;
-            final boolean[] cancelled = {false};
-            animator.setDuration(EXPANSION_DURATION_MS);
-            animator.setInterpolator(new FastOutSlowInInterpolator());
-            animator.addUpdateListener(animation -> {
-                section.getLayoutParams().height = (int) animation.getAnimatedValue();
-                section.requestLayout();
-            });
-            animator.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationCancel(android.animation.Animator animation) {
-                    cancelled[0] = true;
-                }
-
-                @Override
-                public void onAnimationEnd(android.animation.Animator animation) {
-                    if (!cancelled[0] && expansionAnimator == animation) {
-                        expansionAnimator = null;
-                        section.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                        section.setVisibility(expanding ? View.VISIBLE : View.GONE);
-                        section.requestLayout();
+                expansionAnimator = ValueAnimator.ofFloat(0f, 1f);
+                expansionAnimator.setDuration(EXPANSION_DURATION_MS);
+                expansionAnimator.setInterpolator(new FastOutSlowInInterpolator());
+                expansionAnimator.addUpdateListener(animation -> {
+                    float fraction = animation.getAnimatedFraction();
+                    int currentHeight = (int) (startHeight * (1.0f - fraction));
+                    container.getLayoutParams().height = currentHeight;
+                    container.requestLayout();
+                    cardView.setAlpha(startAlpha * (1.0f - fraction));
+                });
+                expansionAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(android.animation.Animator animation) {
+                        if (expansionAnimator == animation) {
+                            expansionAnimator = null;
+                            cardView.setVisibility(View.GONE);
+                            container.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                            cardView.setAlpha(1.0f);
+                        }
                     }
-                }
-            });
-            animator.start();
+                });
+                expansionAnimator.start();
+            }
         }
 
         private void stopExpansionAnimation() {

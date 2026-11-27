@@ -133,15 +133,16 @@ public class TagManagementActivity extends AppCompatActivity {
     private void showAddMenuPopupWindow(View anchorView) {
         LayoutAddTagPopupBinding popupBinding = LayoutAddTagPopupBinding.inflate(getLayoutInflater());
 
+        int width = (int) (160 * getResources().getDisplayMetrics().density);
         PopupWindow popupWindow = new PopupWindow(
                 popupBinding.getRoot(),
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                width,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 true
         );
 
         popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        popupWindow.setElevation(8f);
+        popupWindow.setElevation(0f);
         popupWindow.setOutsideTouchable(true);
 
         popupBinding.tvAddTag.setOnClickListener(v -> {
@@ -159,8 +160,20 @@ public class TagManagementActivity extends AppCompatActivity {
         popupBinding.getRoot().measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int popupWidth = popupBinding.getRoot().getMeasuredWidth();
         int density = (int) getResources().getDisplayMetrics().density;
-        int xOffset = anchorView.getWidth() - popupWidth;
-        popupWindow.showAsDropDown(anchorView, xOffset, 8 * density);
+        // 距离屏幕右侧保留 16dp
+        int marginRight = (int) (50 * getResources().getDisplayMetrics().density);
+
+        // 获取屏幕宽度
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+
+        // 计算弹窗相对于锚点的水平偏移量
+        int[] location = new int[2];
+        anchorView.getLocationOnScreen(location);
+
+        int xOffset = screenWidth - marginRight - popupWidth
+                - location[0];
+
+        popupWindow.showAsDropDown(anchorView, xOffset, 4 * density);
     }
 
     @Override

@@ -85,6 +85,7 @@ public class BillDetailActivity extends AppCompatActivity {
     private HeaderSectionAdapter headerSectionAdapter;
     private SummarySectionAdapter summarySectionAdapter;
     private ReimburseSectionAdapter reimburseSectionAdapter;
+    private RefundSectionAdapter refundSectionAdapter;
     private AttributesSectionAdapter attributesSectionAdapter;
     private SettingsSectionAdapter settingsSectionAdapter;
     private RemarkSectionAdapter remarkSectionAdapter;
@@ -177,6 +178,7 @@ public class BillDetailActivity extends AppCompatActivity {
         headerSectionAdapter = new HeaderSectionAdapter();
         summarySectionAdapter = new SummarySectionAdapter();
         reimburseSectionAdapter = new ReimburseSectionAdapter();
+        refundSectionAdapter = new RefundSectionAdapter();
         attributesSectionAdapter = new AttributesSectionAdapter();
         settingsSectionAdapter = new SettingsSectionAdapter();
         remarkSectionAdapter = new RemarkSectionAdapter();
@@ -185,6 +187,7 @@ public class BillDetailActivity extends AppCompatActivity {
                 headerSectionAdapter,
                 summarySectionAdapter,
                 reimburseSectionAdapter,
+                refundSectionAdapter,
                 attributesSectionAdapter,
                 settingsSectionAdapter,
                 remarkSectionAdapter
@@ -264,18 +267,19 @@ public class BillDetailActivity extends AppCompatActivity {
         headerSectionAdapter.setBill(bill);
         summarySectionAdapter.setBill(bill);
         reimburseSectionAdapter.setBill(bill);
+        refundSectionAdapter.setBill(bill);
         attributesSectionAdapter.setBill(bill, currentAccountName);
         settingsSectionAdapter.setBill(bill);
         remarkSectionAdapter.setBill(bill);
 
         // 限制编辑逻辑
         String catName = bill.getCategoryName() != null ? bill.getCategoryName() : "";
-        if (catName.contains("报销入账")) {
+        if (catName.contains("报销入账") || catName.contains("退款入账")) {
             if (binding.cardMenu != null) binding.cardMenu.setVisibility(View.GONE);
             binding.ivMenu.setVisibility(View.GONE);
             if (binding.btnEditBottom != null) {
                 binding.btnEditBottom.setAlpha(0.5f);
-                binding.btnEditBottom.setOnClickListener(v -> SnackbarUtils.showInfo(binding.getRoot(), "报销入账账单不能编辑"));
+                binding.btnEditBottom.setOnClickListener(v -> SnackbarUtils.showInfo(binding.getRoot(), catName + "账单不能编辑"));
             }
         } else {
             if (binding.cardMenu != null) binding.cardMenu.setVisibility(View.VISIBLE);
@@ -348,8 +352,8 @@ public class BillDetailActivity extends AppCompatActivity {
 
     private void performEdit() {
         if (currentBill != null) {
-            if (currentBill.getCategoryName() != null && currentBill.getCategoryName().contains("报销入账")) {
-                SnackbarUtils.showInfo(binding.getRoot(), "报销入账账单不能编辑");
+            if (currentBill.getCategoryName() != null && (currentBill.getCategoryName().contains("报销入账") || currentBill.getCategoryName().contains("退款入账"))) {
+                SnackbarUtils.showInfo(binding.getRoot(), currentBill.getCategoryName() + "账单不能编辑");
                 return;
             }
 
@@ -416,20 +420,57 @@ public class BillDetailActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    private void showCancelRefundDialog() {
+        if (currentBill == null) return;
+        ConfirmDialog dialog = new ConfirmDialog(this)
+                .setTitle("取消退款")
+                .setMessage("确定要取消此账单的退款状态吗？相应的退款入账账单将被自动移除。")
+                .setConfirmListener(() -> {
+                    billViewModel.cancelRefund(currentBill);
+                    currentBill.setRefunded(false);
+                    currentBill.setRefundAmount(0.0);
+                    currentBill.setRefundAccountId(null);
+                    currentBill.setRefundAccountName(null);
+                    currentBill.setRefundTime(null);
+                    currentBill.setRefundRemark(null);
+                    displayBillDetail(currentBill);
+                    SnackbarUtils.showSuccess(binding.getRoot(), "已取消退款");
+                })
+                .setCancelListener(() -> {});
+        dialog.show();
+    }
+
+    private Observer<com.example.my_project1.data.model.common.ApiResponse<String>> deleteObserver;
+
     private void deleteBill() {
         if (currentBill == null) return;
 
-        billViewModel.deleteBill(currentBill);
+        if (deleteObserver != null) {
+            billViewModel.operationState.removeObserver(deleteObserver);
+        }
 
-        billViewModel.operationState.observeForever(response -> {
-            if (response.isSuccess()) {
-                billViewModel.operationState.removeObserver(observer -> {});
-                setResult(RESULT_OK);
-                new Handler(Looper.getMainLooper()).postDelayed(this::finishWithAnim, 100);
-            } else if (response.isError()) {
-                SnackbarUtils.showError(binding.getRoot(), "删除失败: " + response.message);
+        deleteObserver = new Observer<com.example.my_project1.data.model.common.ApiResponse<String>>() {
+            @Override
+            public void onChanged(com.example.my_project1.data.model.common.ApiResponse<String> response) {
+                if (response != null) {
+                    if (response.isSuccess()) {
+                        billViewModel.operationState.removeObserver(this);
+                        deleteObserver = null;
+                        setResult(RESULT_OK);
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> finishWithAnim(), 100);
+                    } else if (response.isError()) {
+                        billViewModel.operationState.removeObserver(this);
+                        deleteObserver = null;
+                        if (binding != null) {
+                            SnackbarUtils.showError(binding.getRoot(), "删除失败: " + response.message);
+                        }
+                    }
+                }
             }
-        });
+        };
+
+        billViewModel.operationState.observeForever(deleteObserver);
+        billViewModel.deleteBill(currentBill);
     }
 
     @Override
@@ -467,6 +508,10 @@ public class BillDetailActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (deleteObserver != null && billViewModel != null) {
+            billViewModel.operationState.removeObserver(deleteObserver);
+            deleteObserver = null;
+        }
         if (headerSectionAdapter != null) {
             headerSectionAdapter.stopAutoScroll();
         }
@@ -657,11 +702,31 @@ public class BillDetailActivity extends AppCompatActivity {
             }
 
             String catName = categoryName != null ? categoryName : "";
+            boolean isRefundIncome = catName.contains("退款入账");
+            boolean isReimburseIncome = catName.contains("报销入账");
             boolean isReimburse = bill.isReimbursable() || bill.isReimbursed() || catName.contains("报销");
             boolean isAccountCreation = catName.contains("账户创建") || catName.contains("创建账户") || catName.contains("余额调整");
             boolean isTransfer = bill.getType() == 2 || bill.getType() == 3 || catName.contains("转账") || catName.contains("还款");
 
-            if (isReimburse) {
+            if (isRefundIncome) {
+                holder.tvCategorySub.setText("退款入账");
+                holder.tvCategory.setTextColor(Color.parseColor("#2563EB"));
+                holder.tvCategory.setBackgroundResource(R.drawable.bg_pill_category);
+                holder.tvAmount.setText(String.format(Locale.getDefault(), "+%.2f", bill.getAmount()));
+                holder.tvAmount.setTextColor(Color.parseColor("#2563EB"));
+            } else if (isReimburseIncome) {
+                holder.tvCategorySub.setText("报销入账");
+                holder.tvCategory.setTextColor(Color.parseColor("#FF9800"));
+                holder.tvCategory.setBackgroundResource(R.drawable.bg_pill_category);
+                holder.tvAmount.setText(String.format(Locale.getDefault(), "+%.2f", bill.getAmount()));
+                holder.tvAmount.setTextColor(Color.parseColor("#FF9800"));
+            } else if (bill.isRefunded()) {
+                holder.tvCategorySub.setText("已退款");
+                holder.tvCategory.setTextColor(Color.parseColor("#0284C7"));
+                holder.tvCategory.setBackgroundResource(R.drawable.bg_pill_category);
+                holder.tvAmount.setText(String.format(Locale.getDefault(), "%.2f", bill.getAmount()));
+                holder.tvAmount.setTextColor(Color.parseColor("#0284C7"));
+            } else if (isReimburse) {
                 holder.tvCategorySub.setText(bill.isReimbursed() ? "已报销" : "未报销");
                 holder.tvCategory.setTextColor(Color.parseColor("#FF9800"));
                 holder.tvCategory.setBackgroundResource(R.drawable.bg_pill_category);
@@ -693,16 +758,39 @@ public class BillDetailActivity extends AppCompatActivity {
                 holder.tvAmount.setTextColor(Color.parseColor("#2ECC71"));
             }
 
-            // 报销按钮状态：仅当账单勾选了需要报销或已报销时才展示报销按钮
-            if (bill.isReimbursable() || bill.isReimbursed()) {
-                holder.btnReimburse.setVisibility(View.VISIBLE);
-                holder.tvReimburseText.setText(bill.isReimbursed() ? "取消报销" : "报销");
-            } else {
+            // 特殊系统入账账单（报销入账、退款入账）隐藏退款/报销按钮
+            if (isRefundIncome || isReimburseIncome || bill.getType() == 1) {
+                holder.btnRefund.setVisibility(View.GONE);
                 holder.btnReimburse.setVisibility(View.GONE);
+            } else {
+                holder.btnRefund.setVisibility(View.VISIBLE);
+                if (bill.isReimbursable() || bill.isReimbursed()) {
+                    holder.btnReimburse.setVisibility(View.VISIBLE);
+                    holder.tvReimburseText.setText(bill.isReimbursed() ? "取消报销" : "报销");
+                } else {
+                    holder.btnReimburse.setVisibility(View.GONE);
+                }
+            }
+
+            // 退款按钮状态更新
+            if (holder.tvRefundText != null) {
+                holder.tvRefundText.setText(bill.isRefunded() ? "取消退款" : "退款");
             }
 
             // 按钮事件
-            holder.btnRefund.setOnClickListener(v -> SnackbarUtils.showInfo(binding.getRoot(), "已发起退款处理"));
+            holder.btnRefund.setOnClickListener(v -> {
+                if (bill.isRefunded()) {
+                    showCancelRefundDialog();
+                } else {
+                    com.example.my_project1.ui.fragment.RefundBottomSheetFragment fragment =
+                            com.example.my_project1.ui.fragment.RefundBottomSheetFragment.newInstance(bill);
+                    fragment.setOnRefundCompletedListener(updated -> {
+                        currentBill = updated;
+                        displayBillDetail(updated);
+                    });
+                    fragment.show(getSupportFragmentManager(), "refund_fragment");
+                }
+            });
             holder.btnTemplate.setOnClickListener(v -> SnackbarUtils.showSuccess(binding.getRoot(), "已保存为记账模板"));
             holder.btnReimburse.setOnClickListener(v -> {
                 if (bill.isReimbursed()) {
@@ -728,7 +816,7 @@ public class BillDetailActivity extends AppCompatActivity {
             ImageView ivCategoryIcon;
             TextView tvCategory, tvCategorySub, tvAmount, tvStatLeftLabel;
             LinearLayout btnRefund, btnReimburse, btnTemplate;
-            TextView tvReimburseText;
+            TextView tvReimburseText, tvRefundText;
 
             ViewHolder(@NonNull View itemView) {
                 super(itemView);
@@ -742,6 +830,7 @@ public class BillDetailActivity extends AppCompatActivity {
                 btnReimburse = itemView.findViewById(R.id.btn_reimburse);
                 btnTemplate = itemView.findViewById(R.id.btn_template);
                 tvReimburseText = itemView.findViewById(R.id.tv_reimburse_text);
+                tvRefundText = itemView.findViewById(R.id.tv_refund_text);
             }
         }
     }
@@ -799,6 +888,63 @@ public class BillDetailActivity extends AppCompatActivity {
                 tvAmount = itemView.findViewById(R.id.tv_reimburse_detail_amount);
                 tvAccount = itemView.findViewById(R.id.tv_reimburse_detail_account);
                 tvTime = itemView.findViewById(R.id.tv_reimburse_detail_time);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 3.5 Refund Section Adapter (退款详情卡片，仅已退款时展示)
+    // =========================================================================
+    private class RefundSectionAdapter extends RecyclerView.Adapter<RefundSectionAdapter.ViewHolder> {
+
+        private Bill bill;
+
+        public void setBill(Bill bill) {
+            this.bill = bill;
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View view = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_bill_detail_refund, parent, false);
+            return new ViewHolder(view);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+            if (bill == null || !bill.isRefunded()) return;
+
+            holder.tvAmount.setText(String.format(Locale.getDefault(), "¥%,.2f", bill.getRefundAmount()));
+
+            String accName = bill.getRefundAccountName();
+            if (accName == null || accName.trim().isEmpty()) {
+                accName = "原账户";
+            }
+            holder.tvAccount.setText(accName);
+
+            if (bill.getRefundTime() != null) {
+                SimpleDateFormat sdf = new SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.getDefault());
+                holder.tvTime.setText(sdf.format(bill.getRefundTime()));
+            } else {
+                holder.tvTime.setText("--");
+            }
+        }
+
+        @Override
+        public int getItemCount() {
+            return (bill != null && bill.isRefunded()) ? 1 : 0;
+        }
+
+        class ViewHolder extends RecyclerView.ViewHolder {
+            TextView tvAmount, tvAccount, tvTime;
+
+            ViewHolder(@NonNull View itemView) {
+                super(itemView);
+                tvAmount = itemView.findViewById(R.id.tv_refund_detail_amount);
+                tvAccount = itemView.findViewById(R.id.tv_refund_detail_account);
+                tvTime = itemView.findViewById(R.id.tv_refund_detail_time);
             }
         }
     }

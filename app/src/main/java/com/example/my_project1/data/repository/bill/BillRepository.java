@@ -241,6 +241,11 @@ public class BillRepository {
 
                 restoreAccountBalanceForDeletedBill(stored);
 
+                // 如果删除的是已退款的原账单，联动删除生成的“退款入账”账单
+                if (stored.isRefunded()) {
+                    deleteAssociatedRefundIncomeBill(stored);
+                }
+
                 // 如果删除的是“报销入账”账单，恢复对应的原支出账单为未报销状态
                 boolean isReimburseIncome = (stored.getType() == 1) &&
                         ("reimburse_income".equals(stored.getCategoryId()) ||
@@ -248,6 +253,15 @@ public class BillRepository {
 
                 if (isReimburseIncome) {
                     restoreOriginalBillToUnreimbursed(stored);
+                }
+
+                // 如果删除的是“退款入账”账单，恢复对应的原支出账单为未退款状态
+                boolean isRefundIncome = (stored.getType() == 1) &&
+                        ("refund_income".equals(stored.getCategoryId()) ||
+                         (stored.getCategoryName() != null && stored.getCategoryName().contains("退款入账")));
+
+                if (isRefundIncome) {
+                    restoreOriginalBillToUnrefunded(stored);
                 }
 
                 stored.setSyncState(SyncState.TO_DELETE);
@@ -330,6 +344,108 @@ public class BillRepository {
             }
         } catch (Exception e) {
             Log.e(TAG, "恢复原账单为未报销状态异常: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 删除退款入账账单时，将对应的原支出账单恢复为未退款状态
+     */
+    private void restoreOriginalBillToUnrefunded(Bill refundIncomeBill) {
+        try {
+            Bill originalBill = null;
+            String remark = refundIncomeBill.getRefundRemark();
+            if (remark == null || remark.isEmpty()) {
+                remark = refundIncomeBill.getReimburseRemark();
+            }
+            if (remark == null || remark.isEmpty()) {
+                remark = refundIncomeBill.getRemark();
+            }
+
+            // 1. 优先解析关联的原账单 ID / ObjectId
+            if (remark != null && remark.contains("REF_BILL_ID:")) {
+                String refKey = remark.substring(remark.indexOf("REF_BILL_ID:") + "REF_BILL_ID:".length()).trim();
+                if (refKey.contains(" ")) {
+                    refKey = refKey.split("\\s+")[0];
+                }
+                if (!refKey.isEmpty()) {
+                    try {
+                        long refId = Long.parseLong(refKey);
+                        if (refId > 0) {
+                            originalBill = billDao.getBillByIdSync(refId);
+                        }
+                    } catch (NumberFormatException e) {
+                        originalBill = billDao.getBillByObjectIdSync(refKey);
+                    }
+                }
+            }
+
+            // 2. 将找到的原支出账单重置为未退款状态并触发更新
+            if (originalBill != null && originalBill.getId() != refundIncomeBill.getId() && originalBill.isRefunded()) {
+                originalBill.setRefunded(false);
+                originalBill.setRefundAmount(0.0);
+                originalBill.setRefundTime(null);
+                originalBill.setRefundAccountId(null);
+                originalBill.setRefundAccountName(null);
+                originalBill.setRefundRemark(null);
+                originalBill.setSyncState(SyncState.TO_UPDATE);
+                originalBill.setUpdatedAt(new Date());
+
+                billDao.update(originalBill);
+                Log.d(TAG, "删除退款账单，成功将原账单(ID=" + originalBill.getId() + ")恢复为未退款状态");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "恢复原账单为未退款状态异常: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 删除已退款的原账单时，联动删除生成的“退款入账”账单
+     */
+    private void deleteAssociatedRefundIncomeBill(Bill originalBill) {
+        try {
+            String userId = originalBill.getUserId();
+            if (userId == null || userId.isEmpty()) return;
+
+            List<Bill> incomeBills = billDao.getRefundIncomeBills(userId);
+            if (incomeBills != null && !incomeBills.isEmpty()) {
+                for (Bill b : incomeBills) {
+                    if (originalBill.getId() > 0 && b.getId() == originalBill.getId()) continue;
+
+                    String remark = b.getRemark();
+                    String reimburseRemark = b.getReimburseRemark();
+                    String refundRemark = b.getRefundRemark();
+                    boolean matches = false;
+
+                    if (originalBill.getId() > 0) {
+                        String key = "REF_BILL_ID:" + originalBill.getId();
+                        if ((remark != null && remark.contains(key)) ||
+                            (reimburseRemark != null && reimburseRemark.contains(key)) ||
+                            (refundRemark != null && refundRemark.contains(key))) {
+                            matches = true;
+                        }
+                    }
+
+                    if (!matches && originalBill.getObjectId() != null && !originalBill.getObjectId().isEmpty()) {
+                        String key = "REF_BILL_ID:" + originalBill.getObjectId();
+                        if ((remark != null && remark.contains(key)) ||
+                            (reimburseRemark != null && reimburseRemark.contains(key)) ||
+                            (refundRemark != null && refundRemark.contains(key))) {
+                            matches = true;
+                        }
+                    }
+
+                    if (matches && b.getSyncState() != SyncState.TO_DELETE) {
+                        restoreAccountBalanceForDeletedBill(b);
+                        b.setSyncState(SyncState.TO_DELETE);
+                        b.setUpdatedAt(new Date());
+                        billDao.update(b);
+                        Log.d(TAG, "原账单被删除，联动删除关联的退款入账账单(ID=" + b.getId() + ")");
+                        break;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "联动删除退款入账账单异常: " + e.getMessage(), e);
         }
     }
 
@@ -695,6 +811,14 @@ public class BillRepository {
 
     public LiveData<List<Bill>> getBillsByCategory(String userId, String categoryId) {
         return billDao.getBillsByCategory(userId, categoryId);
+    }
+
+    public LiveData<List<Bill>> getBillsForCategoryWithSubsLive(String userId, String categoryId, String categoryName, long startMs, long endMs) {
+        return billDao.getBillsForCategoryWithSubsLive(userId, categoryId, categoryName, startMs, endMs);
+    }
+
+    public List<Bill> getBillsForCategoryWithSubsSync(String userId, String categoryId, String categoryName, long startMs, long endMs) {
+        return billDao.getBillsForCategoryWithSubsSync(userId, categoryId, categoryName, startMs, endMs);
     }
 
     public void searchBills(String userId, String keyword, ApiResponse.Callback<List<Bill>> callback) {

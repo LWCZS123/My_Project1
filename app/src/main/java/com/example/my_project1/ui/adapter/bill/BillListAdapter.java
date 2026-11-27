@@ -141,16 +141,11 @@ public class BillListAdapter extends ListAdapter<BillListAdapter.ListItem, Recyc
                 com.example.my_project1.utils.TagViewUtils.renderTags(b.flTags, bill.tags, 3);
                 b.layoutAccountInfo.setVisibility(View.GONE);
 
-                // Hide last separator
+                // 精准控制卡片内最后一条账单或单条账单的底部分割线隐藏
                 if (i == bills.size() - 1) {
-                    View root = b.getRoot();
-                    if (root instanceof LinearLayout) {
-                        LinearLayout ll = (LinearLayout) root;
-                        if (ll.getChildCount() > 0) {
-                            View lastChild = ll.getChildAt(ll.getChildCount() - 1);
-                            lastChild.setVisibility(View.GONE);
-                        }
-                    }
+                    b.viewDivider.setVisibility(View.GONE);
+                } else {
+                    b.viewDivider.setVisibility(View.VISIBLE);
                 }
 
                 b.getRoot().setOnClickListener(v -> {

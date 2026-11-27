@@ -259,7 +259,7 @@ public class EditTagBottomSheetFragment extends BottomSheetDialogFragment {
         binding.llColorPalette.removeAllViews();
         List<TagColorUtils.ColorOption> presets = TagColorUtils.getPresetColors();
         int density = (int) getResources().getDisplayMetrics().density;
-        int size = 42 * density;
+        int size = 56 * density;
 
         // 1st Item: Rainbow Color Wheel Circle Icon
         MaterialCardView rainbowCard = new MaterialCardView(requireContext());
@@ -268,7 +268,6 @@ public class EditTagBottomSheetFragment extends BottomSheetDialogFragment {
         rainbowCard.setLayoutParams(rainbowLp);
         rainbowCard.setRadius(size / 2f);
         rainbowCard.setCardElevation(0);
-        rainbowCard.setStrokeWidth(0);
 
         ImageView ivRainbow = new ImageView(requireContext());
         ivRainbow.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -278,7 +277,17 @@ public class EditTagBottomSheetFragment extends BottomSheetDialogFragment {
 
         if (isCustomColor) {
             rainbowCard.setStrokeColor(Color.parseColor("#2196F3"));
-            rainbowCard.setStrokeWidth(3 * density);
+            rainbowCard.setStrokeWidth(2 * density);
+
+            ImageView ivCheck = new ImageView(requireContext());
+            FrameLayout.LayoutParams checkLp = new FrameLayout.LayoutParams(22 * density, 22 * density);
+            checkLp.gravity = android.view.Gravity.CENTER;
+            ivCheck.setLayoutParams(checkLp);
+            ivCheck.setImageResource(R.drawable.ic_check_1);
+            ivCheck.setColorFilter(Color.parseColor("#2196F3"));
+            rainbowCard.addView(ivCheck);
+        } else {
+            rainbowCard.setStrokeWidth(0);
         }
 
         rainbowCard.setOnClickListener(v -> {
@@ -314,7 +323,19 @@ public class EditTagBottomSheetFragment extends BottomSheetDialogFragment {
                 } catch (Exception e) {
                     card.setStrokeColor(Color.parseColor("#2196F3"));
                 }
-                card.setStrokeWidth(3 * density);
+                card.setStrokeWidth(2 * density);
+
+                ImageView ivCheck = new ImageView(requireContext());
+                FrameLayout.LayoutParams checkLp = new FrameLayout.LayoutParams(22 * density, 22 * density);
+                checkLp.gravity = android.view.Gravity.CENTER;
+                ivCheck.setLayoutParams(checkLp);
+                ivCheck.setImageResource(R.drawable.ic_check_1);
+                try {
+                    ivCheck.setColorFilter(Color.parseColor(option.textColor));
+                } catch (Exception e) {
+                    ivCheck.setColorFilter(Color.parseColor("#2196F3"));
+                }
+                card.addView(ivCheck);
             } else {
                 card.setStrokeWidth(0);
             }

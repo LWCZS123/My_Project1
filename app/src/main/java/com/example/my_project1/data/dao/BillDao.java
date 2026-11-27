@@ -205,6 +205,27 @@ public interface BillDao {
     @Query("SELECT * FROM bills WHERE user_id = :userId AND category_id = :categoryId AND sync_state != 'TO_DELETE' ORDER BY billTime DESC")
     LiveData<List<Bill>> getBillsByCategory(String userId, String categoryId);
 
+    /** 专用于分类账单明细页：精准获取指定分类（包含一级分类及其下辖二级分类）的账单 */
+    @Query("SELECT * FROM bills WHERE user_id = :userId AND sync_state != 'TO_DELETE' " +
+            "AND (" +
+            "   category_id = :categoryId " +
+            "   OR category_id IN (SELECT cloud_id FROM sub_categories WHERE parent_cloud_id = :categoryId OR parent_category_id = (SELECT id FROM categories WHERE cloud_id = :categoryId LIMIT 1)) " +
+            "   OR (:categoryName IS NOT NULL AND (category_name = :categoryName OR category_name IN (SELECT name FROM sub_categories WHERE parent_cloud_id = (SELECT cloud_id FROM categories WHERE name = :categoryName LIMIT 1)))) " +
+            ") " +
+            "AND billTime >= :startMs AND billTime <= :endMs " +
+            "ORDER BY billTime DESC")
+    LiveData<List<Bill>> getBillsForCategoryWithSubsLive(String userId, String categoryId, String categoryName, long startMs, long endMs);
+
+    @Query("SELECT * FROM bills WHERE user_id = :userId AND sync_state != 'TO_DELETE' " +
+            "AND (" +
+            "   category_id = :categoryId " +
+            "   OR category_id IN (SELECT cloud_id FROM sub_categories WHERE parent_cloud_id = :categoryId OR parent_category_id = (SELECT id FROM categories WHERE cloud_id = :categoryId LIMIT 1)) " +
+            "   OR (:categoryName IS NOT NULL AND (category_name = :categoryName OR category_name IN (SELECT name FROM sub_categories WHERE parent_cloud_id = (SELECT cloud_id FROM categories WHERE name = :categoryName LIMIT 1)))) " +
+            ") " +
+            "AND billTime >= :startMs AND billTime <= :endMs " +
+            "ORDER BY billTime DESC")
+    List<Bill> getBillsForCategoryWithSubsSync(String userId, String categoryId, String categoryName, long startMs, long endMs);
+
     /** 获取某用户某账本在某月的账单 - 排除已删除的账单 */
     @Query("SELECT * FROM bills WHERE user_id = :userId AND book_id = :bookId AND billTime BETWEEN :start AND :end AND sync_state != 'TO_DELETE' ORDER BY billTime DESC")
     LiveData<List<Bill>> getMonthlyBills(String userId, String bookId, Date start, Date end);
@@ -419,4 +440,7 @@ public interface BillDao {
 
     @Query("SELECT * FROM bills WHERE user_id = :userId AND is_reimbursed = 1 AND sync_state != 'TO_DELETE' ORDER BY id DESC")
     List<Bill> getReimbursedBillsByUserSync(String userId);
+
+    @Query("SELECT * FROM bills WHERE user_id = :userId AND (category_name LIKE '%退款入账%' OR category_id = 'refund_income') AND sync_state != 'TO_DELETE' ORDER BY id DESC")
+    List<Bill> getRefundIncomeBills(String userId);
 }

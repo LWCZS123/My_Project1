@@ -38,7 +38,7 @@ public class ArchivedCategoryActivity extends AppCompatActivity {
         viewModel = new ViewModelProvider(this).get(CategoryViewModel.class);
         recyclerView = findViewById(R.id.recyclerView);
         layoutEmpty = findViewById(R.id.layoutEmpty);
-        findViewById(R.id.ivBack).setOnClickListener(v -> finish());
+        findViewById(R.id.iv_back).setOnClickListener(v -> finish());
 
         setupRecyclerView();
         observeData();

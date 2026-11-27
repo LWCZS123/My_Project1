@@ -515,6 +515,16 @@ public class BillViewModel extends AndroidViewModel {
     }
 
     /**
+     * 专用于分类明细页的高效定向账单查询 LiveData
+     */
+    public LiveData<List<Bill>> getBillsForCategoryWithSubs(String categoryId, String categoryName, long startMs, long endMs) {
+        if (currentUserId == null || currentUserId.isEmpty()) {
+            return new androidx.lifecycle.MutableLiveData<>(new ArrayList<>());
+        }
+        return repository.getBillsForCategoryWithSubsLive(currentUserId, categoryId, categoryName, startMs, endMs);
+    }
+
+    /**
      * 下拉刷新数据
      */
     public void refresh() {
@@ -738,6 +748,76 @@ public class BillViewModel extends AndroidViewModel {
                 }
             } catch (Exception e) {
                 Log.e(TAG, "删除报销入账账单失败: " + e.getMessage());
+            }
+        });
+    }
+
+    public void cancelRefund(Bill bill) {
+        if (bill == null) return;
+        String catName = bill.getCategoryName() != null ? bill.getCategoryName() : "";
+        if (catName.contains("退款入账") || catName.contains("报销入账")) {
+            return;
+        }
+
+        long originalBillId = bill.getId();
+        String originalObjectId = bill.getObjectId();
+
+        bill.setRefunded(false);
+        bill.setRefundAmount(0.0);
+        bill.setRefundAccountId(null);
+        bill.setRefundAccountName(null);
+        bill.setRefundTime(null);
+        bill.setRefundRemark(null);
+
+        updateBill(bill);
+
+        executors.diskIO().execute(() -> {
+            try {
+                if (currentUserId != null) {
+                    List<Bill> incomeBills = database.billDao().getRefundIncomeBills(currentUserId);
+                    if (incomeBills != null && !incomeBills.isEmpty()) {
+                        for (Bill b : incomeBills) {
+                            if (originalBillId > 0 && b.getId() == originalBillId) {
+                                continue;
+                            }
+                            if (originalObjectId != null && !originalObjectId.isEmpty() && originalObjectId.equals(b.getObjectId())) {
+                                continue;
+                            }
+
+                            String remark = b.getRemark();
+                            String reimburseRemark = b.getReimburseRemark();
+                            String refundRemark = b.getRefundRemark();
+                            boolean matches = false;
+
+                            if (originalBillId > 0) {
+                                String key = "REF_BILL_ID:" + originalBillId;
+                                if ((remark != null && remark.contains(key)) ||
+                                    (reimburseRemark != null && reimburseRemark.contains(key)) ||
+                                    (refundRemark != null && refundRemark.contains(key))) {
+                                    matches = true;
+                                }
+                            }
+
+                            if (!matches && originalObjectId != null && !originalObjectId.isEmpty()) {
+                                String key = "REF_BILL_ID:" + originalObjectId;
+                                if ((remark != null && remark.contains(key)) ||
+                                    (reimburseRemark != null && reimburseRemark.contains(key)) ||
+                                    (refundRemark != null && refundRemark.contains(key))) {
+                                    matches = true;
+                                }
+                            }
+
+                            if (matches) {
+                                repository.deleteBill(b, r -> {
+                                    refreshData();
+                                });
+                                break;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "删除退款入账账单失败: " + e.getMessage());
             }
         });
     }
