@@ -1,5 +1,15 @@
 package com.example.my_project1.ui.wish;
 
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.widget.TextView;
+
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.drawable.DrawableCompat;
+
+import com.example.my_project1.R;
 import com.example.my_project1.data.model.wish.Wish;
 
 import java.text.DecimalFormat;
@@ -59,6 +69,47 @@ public final class WishUiFormatter {
         if (wish.getStatus() == Wish.STATUS_COMPLETED) return "已完成";
         if (wish.getStatus() == Wish.STATUS_ABANDONED) return "已暂停";
         return "进行中";
+    }
+
+    /**
+     * 统一渲染愿望状态胶囊（图标、文字颜色、背景色）
+     */
+    public static void applyStatusBadge(TextView target, Wish wish) {
+        if (target == null || wish == null) return;
+        Context context = target.getContext();
+        int statusIcon;
+        int textColor;
+        int bgColor;
+        switch (wish.getStatus()) {
+            case Wish.STATUS_COMPLETED:
+                statusIcon = R.drawable.ic_check_circle;
+                textColor = Color.parseColor("#059669");
+                bgColor = Color.parseColor("#ECFDF5");
+                break;
+            case Wish.STATUS_ABANDONED:
+                statusIcon = R.drawable.ic_cancel;
+                textColor = Color.parseColor("#64748B");
+                bgColor = Color.parseColor("#F1F5F9");
+                break;
+            default:
+                statusIcon = R.drawable.ic_clock;
+                textColor = Color.parseColor("#315CF5");
+                bgColor = Color.parseColor("#EEF3FF");
+                break;
+        }
+        target.setText(status(wish));
+        target.setTextColor(textColor);
+        target.setBackgroundTintList(ColorStateList.valueOf(bgColor));
+
+        Drawable drawable = ContextCompat.getDrawable(context, statusIcon);
+        if (drawable != null) {
+            Drawable wrapped = DrawableCompat.wrap(drawable.mutate());
+            DrawableCompat.setTint(wrapped, textColor);
+            int size = (int) (13 * context.getResources().getDisplayMetrics().density);
+            wrapped.setBounds(0, 0, size, size);
+            target.setCompoundDrawables(wrapped, null, null, null);
+            target.setCompoundDrawablePadding((int) (5 * context.getResources().getDisplayMetrics().density));
+        }
     }
 
     private static void clearTime(Calendar calendar) {

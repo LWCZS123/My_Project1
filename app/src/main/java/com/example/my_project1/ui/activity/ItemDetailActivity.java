@@ -1,6 +1,7 @@
 package com.example.my_project1.ui.activity;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
 
@@ -13,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.example.my_project1.R;
 import com.example.my_project1.data.model.item.ItemEntity;
+import com.example.my_project1.data.model.item.ItemStatus;
 import com.example.my_project1.databinding.ActivityItemDetailBinding;
 import com.example.my_project1.ui.dialog.ConfirmDialog;
 import com.example.my_project1.ui.viewmodel.item.ItemViewModel;
@@ -41,14 +43,23 @@ public class ItemDetailActivity extends AppCompatActivity {
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.WHITE);
 
         WindowInsetsControllerCompat insetsController =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         insetsController.setAppearanceLightStatusBars(true);
+        insetsController.setAppearanceLightNavigationBars(true);
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.layoutHeroContent, (v, insets) -> {
             int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
             v.setPadding(v.getPaddingLeft(), top, v.getPaddingRight(), v.getPaddingBottom());
+            return insets;
+        });
+
+        int baseBottomPadding = binding.bottomActionBar.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomActionBar, (v, insets) -> {
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), baseBottomPadding + bottom);
             return insets;
         });
 
@@ -71,15 +82,8 @@ public class ItemDetailActivity extends AppCompatActivity {
         binding.btnFavorite.setOnClickListener(v -> SnackbarUtils.showSuccess(binding.getRoot(), "已点击收藏"));
         binding.btnMore.setOnClickListener(v -> SnackbarUtils.showSuccess(binding.getRoot(), "更多选项"));
 
-        binding.btnEditItem.setOnClickListener(v -> {
-            if (currentItem != null) {
-                Intent intent = new Intent(ItemDetailActivity.this, AddItemActivity.class);
-                intent.putExtra(AddItemActivity.EXTRA_ITEM_ID, currentItem.getId());
-                startActivity(intent);
-                overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
-            }
-        });
-
+        binding.btnEditItem.setOnClickListener(v -> openEditItem());
+        binding.tvEditInfoLink.setOnClickListener(v -> openEditItem());
         binding.btnDeleteItem.setOnClickListener(v -> showDeleteConfirmDialog());
     }
 
@@ -103,8 +107,9 @@ public class ItemDetailActivity extends AppCompatActivity {
         }
         binding.tvStatDays.setText(days + " 天");
 
-        String statusText = item.getStatus() != null ? item.getStatus().getDescription() : "正在使用";
-        binding.tvStatStatus.setText(statusText);
+        ItemStatus status = item.getStatus() != null ? item.getStatus() : ItemStatus.IN_USE;
+        binding.tvStatStatus.setText(status.getDescription());
+        applyStatusStyle(status);
 
         // 详细属性表
         if (item.getCurrentValue() != null) {
@@ -142,6 +147,40 @@ public class ItemDetailActivity extends AppCompatActivity {
             }
             binding.ivDetailImage.setImageResource(iconRes);
         }
+    }
+
+    private void openEditItem() {
+        if (currentItem == null) return;
+        Intent intent = new Intent(ItemDetailActivity.this, AddItemActivity.class);
+        intent.putExtra(AddItemActivity.EXTRA_ITEM_ID, currentItem.getId());
+        startActivity(intent);
+        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+    }
+
+    private void applyStatusStyle(ItemStatus status) {
+        int textColor;
+        int bgColor;
+        switch (status) {
+            case IDLE:
+                textColor = Color.parseColor("#D97706");
+                bgColor = Color.parseColor("#FEF3C7");
+                break;
+            case SOLD:
+                textColor = Color.parseColor("#315CF5");
+                bgColor = Color.parseColor("#EEF3FF");
+                break;
+            case SCRAPPED:
+                textColor = Color.parseColor("#64748B");
+                bgColor = Color.parseColor("#F1F5F9");
+                break;
+            case IN_USE:
+            default:
+                textColor = Color.parseColor("#059669");
+                bgColor = Color.parseColor("#ECFDF5");
+                break;
+        }
+        binding.tvStatStatus.setTextColor(textColor);
+        binding.tvStatStatus.setBackgroundTintList(ColorStateList.valueOf(bgColor));
     }
 
     private String formatText(String text) {

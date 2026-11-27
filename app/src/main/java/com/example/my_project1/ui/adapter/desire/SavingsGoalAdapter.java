@@ -1,5 +1,7 @@
 package com.example.my_project1.ui.adapter.desire;
 
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
@@ -54,35 +56,25 @@ public class SavingsGoalAdapter extends ListAdapter<Wish, SavingsGoalAdapter.Vie
 
         void bind(Wish wish) {
             binding.tvTitle.setText(wish.getWishName());
-            binding.tvTarget.setText("目标 " + WishUiFormatter.money(wish.getTargetAmount()));
-            
-            binding.tvStatus.setText(WishUiFormatter.status(wish));
-            int statusIcon;
-            switch (wish.getStatus()) {
-                case Wish.STATUS_COMPLETED:
-                    statusIcon = R.drawable.ic_check_circle;
-                    break;
-                case Wish.STATUS_ABANDONED:
-                    statusIcon = R.drawable.ic_cancel;
-                    break;
-                default:
-                    statusIcon = R.drawable.ic_clock;
-                    break;
-            }
-            
-            android.graphics.drawable.Drawable drawable = androidx.core.content.ContextCompat.getDrawable(binding.getRoot().getContext(), statusIcon);
-            if (drawable != null) {
-                // 设置图标大小为 14dp
-                int size = (int) (14 * binding.getRoot().getContext().getResources().getDisplayMetrics().density);
-                drawable.setBounds(0, 0, size, size);
-                binding.tvStatus.setCompoundDrawables(drawable, null, null, null);
-            }
-            
-            binding.tvStatus.setCompoundDrawablePadding(8);
+            double remaining = Math.max(0d, wish.getTargetAmount() - wish.getCurrentAmount());
+            String targetText = wish.getStatus() == Wish.STATUS_COMPLETED
+                    ? "目标 " + WishUiFormatter.money(wish.getTargetAmount()) + " · 已达成"
+                    : "目标 " + WishUiFormatter.money(wish.getTargetAmount()) + " · 还差 " + WishUiFormatter.money(remaining);
+            binding.tvTarget.setText(targetText);
+
+            WishUiFormatter.applyStatusBadge(binding.tvStatus, wish);
 
             binding.pbSaving.setProgress(WishUiFormatter.progress(wish));
             binding.tvCurrentAmount.setText(WishUiFormatter.money(wish.getCurrentAmount()));
             binding.tvPercent.setText(WishUiFormatter.percent(wish));
+            if (wish.getStatus() == Wish.STATUS_COMPLETED) {
+                binding.tvPercent.setTextColor(Color.parseColor("#059669"));
+                binding.tvPercent.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#ECFDF5")));
+            } else {
+                binding.tvPercent.setTextColor(Color.parseColor("#315CF5"));
+                binding.tvPercent.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#EEF3FF")));
+            }
+
             if (TextUtils.isEmpty(wish.getIconUrl())) {
                 binding.ivPiggy.setImageResource(R.drawable.ic_piggy_bank);
             } else {

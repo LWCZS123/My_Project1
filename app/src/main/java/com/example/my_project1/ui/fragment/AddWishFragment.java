@@ -139,21 +139,21 @@ public class AddWishFragment extends BottomSheetDialogFragment {
     private void save() {
         String name = textOf(binding.etName.getText());
         String amountText = textOf(binding.etTargetAmount.getText());
-        binding.inputName.setError(null);
-        binding.inputTarget.setError(null);
+        binding.etName.setError(null);
+        binding.etTargetAmount.setError(null);
         if (TextUtils.isEmpty(name)) {
-            binding.inputName.setError("请输入愿望名称");
+            binding.etName.setError("请输入愿望名称");
             return;
         }
         double amount;
         try {
             amount = Double.parseDouble(amountText);
         } catch (NumberFormatException exception) {
-            binding.inputTarget.setError("请输入有效金额");
+            binding.etTargetAmount.setError("请输入有效金额");
             return;
         }
         if (amount <= 0d || Double.isNaN(amount) || Double.isInfinite(amount)) {
-            binding.inputTarget.setError("目标金额必须大于 0");
+            binding.etTargetAmount.setError("目标金额必须大于 0");
             return;
         }
         Wish wish = new Wish();
@@ -248,7 +248,7 @@ public class AddWishFragment extends BottomSheetDialogFragment {
         android.view.Window window = getDialog().getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
         window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.parseColor("#EEF6FF"));
+        window.setNavigationBarColor(Color.parseColor("#F5F7FA"));
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(
                 window, window.getDecorView());
         bars.setAppearanceLightStatusBars(true);

@@ -1,6 +1,8 @@
 package com.example.my_project1.ui.activity;
 
+import android.graphics.Color;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
 
@@ -15,11 +17,12 @@ import com.example.my_project1.data.model.wish.Wish;
 import com.example.my_project1.data.model.wish.WishRecord;
 import com.example.my_project1.databinding.ActivitySavingsBinding;
 import com.example.my_project1.ui.adapter.desire.WishHistoryAdapter;
+import com.example.my_project1.ui.dialog.ConfirmDialog;
 import com.example.my_project1.ui.fragment.AddSavingRecordFragment;
 import com.example.my_project1.ui.fragment.AddWishFragment;
-import com.example.my_project1.ui.dialog.ConfirmDialog;
 import com.example.my_project1.ui.viewmodel.wish.WishViewModel;
 import com.example.my_project1.ui.wish.WishUiFormatter;
+import com.example.my_project1.utils.ImageLoaderUtils;
 
 import java.util.Collections;
 
@@ -37,8 +40,8 @@ public class SavingsActivity extends AppCompatActivity {
         binding = ActivitySavingsBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().setStatusBarColor(android.graphics.Color.parseColor("#F7F6FA"));
-        getWindow().setNavigationBarColor(android.graphics.Color.parseColor("#F7F6FA"));
+        getWindow().setStatusBarColor(Color.parseColor("#F5F7FA"));
+        getWindow().setNavigationBarColor(Color.WHITE);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(
                 getWindow(), getWindow().getDecorView());
         bars.setAppearanceLightStatusBars(true);
@@ -72,6 +75,7 @@ public class SavingsActivity extends AppCompatActivity {
     }
 
     private void setupActions() {
+        binding.btnBack.setOnClickListener(v -> finish());
         binding.btnEdit.setOnClickListener(v ->
                 AddWishFragment.newInstanceForEdit(wishId)
                         .show(getSupportFragmentManager(), "wish_form"));
@@ -97,6 +101,7 @@ public class SavingsActivity extends AppCompatActivity {
             if (records == null) records = Collections.emptyList();
             historyAdapter.submitList(records);
             binding.tvHistoryEmpty.setVisibility(records.isEmpty() ? View.VISIBLE : View.GONE);
+            binding.tvHistoryCount.setText(records.isEmpty() ? "" : "共 " + records.size() + " 笔");
         });
         viewModel.getOperationState().observe(this, state -> {
             if (state.isTerminal() && state.getMessage() != null) {
@@ -108,32 +113,18 @@ public class SavingsActivity extends AppCompatActivity {
 
     private void renderWish(Wish wish) {
         binding.tvTitle.setText(wish.getWishName());
-        
-        // 设置状态及图标
-        binding.tvStatus.setText(WishUiFormatter.status(wish));
-        int statusIcon;
-        switch (wish.getStatus()) {
-            case Wish.STATUS_COMPLETED:
-                statusIcon = R.drawable.ic_check_circle;
-                break;
-            case Wish.STATUS_ABANDONED:
-                statusIcon = R.drawable.ic_cancel;
-                break;
-            default:
-                statusIcon = R.drawable.ic_clock;
-                break;
+        binding.tvRemark.setText(TextUtils.isEmpty(wish.getRemark())
+                ? "坚持存钱，向目标靠近" : wish.getRemark());
+        if (TextUtils.isEmpty(wish.getIconUrl())) {
+            binding.ivWishIcon.setImageResource(R.drawable.ic_piggy_bank);
+        } else {
+            ImageLoaderUtils.load(this, wish.getIconUrl(), binding.ivWishIcon,
+                    R.drawable.ic_piggy_bank, R.drawable.ic_piggy_bank);
         }
 
-        android.graphics.drawable.Drawable drawable = androidx.core.content.ContextCompat.getDrawable(this, statusIcon);
-        if (drawable != null) {
-            int size = (int) (14 * getResources().getDisplayMetrics().density);
-            drawable.setBounds(0, 0, size, size);
-            binding.tvStatus.setCompoundDrawables(drawable, null, null, null);
-        }
-        binding.tvStatus.setCompoundDrawablePadding(8);
-        
+        WishUiFormatter.applyStatusBadge(binding.tvStatus, wish);
+
         int progress = WishUiFormatter.progress(wish);
-        // 如果是首次加载（没有旧数据），则执行动画
         if (binding.donutProgress.getProgress() == 0 && progress > 0) {
             binding.donutProgress.setProgressWithAnimation(progress, 1200);
         } else {
@@ -146,7 +137,7 @@ public class SavingsActivity extends AppCompatActivity {
         binding.tvRemaining.setText(WishUiFormatter.money(
                 Math.max(0d, wish.getTargetAmount() - wish.getCurrentAmount())));
         binding.tvStartDate.setText(WishUiFormatter.date(wish.getStartDate()));
-        binding.tvDays.setText(String.valueOf(WishUiFormatter.elapsedDays(wish.getStartDate())));
+        binding.tvDays.setText(WishUiFormatter.elapsedDays(wish.getStartDate()) + " 天");
     }
 
     private void confirmWishDelete() {

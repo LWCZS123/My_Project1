@@ -4,29 +4,30 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="14dp"
+    android:layout_marginBottom="12dp"
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="#FFFFFF"
-    app:cardCornerRadius="8dp"
+    app:cardCornerRadius="18dp"
     app:cardElevation="0dp"
-    app:rippleColor="#18A01AB8"
-    app:strokeWidth="0dp">
+    app:rippleColor="#14315CF5"
+    app:strokeColor="#EEF1F6"
+    app:strokeWidth="1dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="190dp"
-        android:padding="20dp">
+        android:padding="18dp">
 
         <FrameLayout
             android:id="@+id/fl_icon_wrapper"
-            android:layout_width="58dp"
-            android:layout_height="58dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             android:background="@drawable/bg_wish_icon"
             android:padding="11dp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
+
             <ImageView
                 android:id="@+id/iv_piggy"
                 android:layout_width="match_parent"
@@ -41,10 +42,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
+            android:layout_marginEnd="10dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#17151A"
-            android:textSize="20sp"
+            android:textColor="#141824"
+            android:textSize="17sp"
             android:textStyle="bold"
             app:layout_constraintEnd_toStartOf="@id/tv_status"
             app:layout_constraintStart_toEndOf="@id/fl_icon_wrapper"
@@ -54,11 +56,11 @@
             android:id="@+id/tv_target"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#918B95"
-            android:textSize="14sp"
+            android:textColor="#64748B"
+            android:textSize="13sp"
             app:layout_constraintEnd_toEndOf="@id/tv_title"
             app:layout_constraintStart_toStartOf="@id/tv_title"
             app:layout_constraintTop_toBottomOf="@id/tv_title" />
@@ -68,17 +70,17 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_wish_status"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintTop_toTopOf="@id/fl_icon_wrapper" />
 
         <ProgressBar
             android:id="@+id/pb_saving"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="0dp"
-            android:layout_height="10dp"
-            android:layout_marginTop="20dp"
+            android:layout_height="8dp"
+            android:layout_marginTop="16dp"
             android:max="100"
             android:progressDrawable="@drawable/savings_progress_bar"
             app:layout_constraintEnd_toEndOf="parent"
@@ -89,32 +91,39 @@
             android:id="@+id/tv_label_saved"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
+            android:layout_marginTop="12dp"
             android:text="已存"
-            android:textColor="#AAA4AD"
-            android:textSize="13sp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/pb_saving" />
+            android:textColor="#94A3B8"
+            android:textSize="12sp"
+            app:layout_constraintBaseline_toBaselineOf="@id/tv_current_amount"
+            app:layout_constraintStart_toStartOf="parent" />
 
         <TextView
             android:id="@+id/tv_current_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="#17151A"
-            android:textSize="22sp"
+            android:layout_marginStart="6dp"
+            android:layout_marginTop="12dp"
+            android:textColor="#141824"
+            android:textSize="20sp"
             android:textStyle="bold"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tv_label_saved" />
+            app:layout_constraintStart_toEndOf="@id/tv_label_saved"
+            app:layout_constraintTop_toBottomOf="@id/pb_saving" />
 
         <TextView
             android:id="@+id/tv_percent"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_wish_amount"
+            android:paddingStart="10dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="3dp"
             android:textColor="#315CF5"
-            android:textSize="19sp"
+            android:textSize="13sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="@id/tv_current_amount"
-            app:layout_constraintEnd_toEndOf="parent" />
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@id/tv_current_amount" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

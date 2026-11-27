@@ -49,7 +49,7 @@ public class WishHistoryAdapter extends ListAdapter<WishRecord, WishHistoryAdapt
 
         void bind(WishRecord record) {
             binding.tvRecordDate.setText(WishUiFormatter.date(record.getRecordDate()));
-            binding.tvRecordAmount.setText(WishUiFormatter.money(record.getAmount()));
+            binding.tvRecordAmount.setText("+ " + WishUiFormatter.money(record.getAmount()));
             binding.tvRecordNote.setText(TextUtils.isEmpty(record.getNote()) ? "存钱记录" : record.getNote());
             binding.getRoot().setOnClickListener(v -> listener.onEdit(record));
             binding.btnDeleteRecord.setOnClickListener(v -> listener.onDelete(record));
